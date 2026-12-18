@@ -13,7 +13,9 @@ from this repository.
 
 Pin the repository resource to a release tag so template changes are adopted
 deliberately. The NuGet feed service connection and SonarCloud service
-connection are supplied by each consumer pipeline. DocFX publishing also
+connection are supplied by each consumer pipeline. The GitHub service
+connection used to fetch this repository must be set as the resource's
+`endpoint` in each consumer pipeline. DocFX publishing also
 requires a secret pipeline variable named `GITHUB_PAT` with write access to
 the target repository's `gh-pages` branch.
 
@@ -24,6 +26,7 @@ resources:
   repositories:
   - repository: pipelineTemplates
     type: github
+    endpoint: fenase
     name: fenase/PipelineTemplates
     ref: refs/tags/latest
 
