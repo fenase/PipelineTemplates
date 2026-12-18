@@ -1,6 +1,8 @@
 parameters:
 - name: sonarCloudConnection
   type: string
+- name: buildVmImage
+  type: string
 - name: sdkVersions
   type: object
   default: []
@@ -9,6 +11,8 @@ stages:
 - stage: SonarBuild
   displayName: 'Analyze with SonarCloud'
   dependsOn: Start
+  pool:
+    vmImage: ${{ parameters.buildVmImage }}
   jobs:
   - job: SonarBuildJob
     displayName: 'Prepare, Build, and Analyze'

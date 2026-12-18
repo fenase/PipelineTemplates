@@ -42,12 +42,11 @@ variables:
   sonarCoverageExclusions: ${{ parameters.sonarCoverageExclusions }}
   sonarJdkVersion: ${{ parameters.sonarJdkVersion }}
 
-pool:
-  vmImage: ${{ parameters.buildVmImage }}
-
 stages:
 - stage: Start
   displayName: 'Start Stage'
+  pool:
+    vmImage: ${{ parameters.buildVmImage }}
   jobs:
   - job: StartJob
     displayName: 'Start Job'
@@ -59,4 +58,5 @@ stages:
 - template: /templates/stages/sonar.yml@pipelineTemplates
   parameters:
     sonarCloudConnection: ${{ parameters.sonarCloudConnection }}
+    buildVmImage: ${{ parameters.buildVmImage }}
     sdkVersions: ${{ parameters.sdkVersions }}
