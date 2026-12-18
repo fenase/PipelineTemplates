@@ -1,0 +1,62 @@
+parameters:
+- name: solution
+  type: string
+- name: buildPlatform
+  type: string
+  default: 'Any CPU'
+- name: buildConfiguration
+  type: string
+  default: 'Release'
+- name: buildVmImage
+  type: string
+  default: 'windows-latest'
+- name: sdkVersions
+  type: object
+  default: []
+- name: sonarCloudConnection
+  type: string
+- name: sonarOrganization
+  type: string
+- name: sonarProjectKey
+  type: string
+- name: sonarProjectVersion
+  type: string
+- name: sonarExclusions
+  type: string
+  default: ''
+- name: sonarCoverageExclusions
+  type: string
+  default: ''
+- name: sonarJdkVersion
+  type: string
+  default: 'JAVA_HOME_21_X64'
+
+variables:
+  solution: ${{ parameters.solution }}
+  buildPlatform: ${{ parameters.buildPlatform }}
+  buildConfiguration: ${{ parameters.buildConfiguration }}
+  sonarOrganization: ${{ parameters.sonarOrganization }}
+  sonarProjectKey: ${{ parameters.sonarProjectKey }}
+  sonarProjectVersion: ${{ parameters.sonarProjectVersion }}
+  sonarExclusions: ${{ parameters.sonarExclusions }}
+  sonarCoverageExclusions: ${{ parameters.sonarCoverageExclusions }}
+  sonarJdkVersion: ${{ parameters.sonarJdkVersion }}
+
+pool:
+  vmImage: ${{ parameters.buildVmImage }}
+
+stages:
+- stage: Start
+  displayName: 'Start Stage'
+  jobs:
+  - job: StartJob
+    displayName: 'Start Job'
+    steps:
+    - checkout: none
+    - script: echo "Starting the shared SonarCloud pipeline"
+      displayName: 'Start Script'
+
+- template: /templates/stages/sonar.yml@pipelineTemplates
+  parameters:
+    sonarCloudConnection: ${{ parameters.sonarCloudConnection }}
+    sdkVersions: ${{ parameters.sdkVersions }}

@@ -1,0 +1,14 @@
+parameters:
+- name: sdkVersions
+  type: object
+  default: []
+
+steps:
+- ${{ each sdkVersion in parameters.sdkVersions }}:
+  - task: UseDotNet@2
+    displayName: 'Install .NET ${{ sdkVersion }} SDK'
+    inputs:
+      packageType: 'sdk'
+      version: '${{ sdkVersion }}'
+
+- task: NuGetToolInstaller@1

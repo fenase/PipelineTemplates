@@ -1,0 +1,48 @@
+parameters:
+- name: sdkVersions
+  type: object
+  default: []
+- name: githubRepository
+  type: string
+- name: docfxConfig
+  type: string
+  default: 'docfx.json'
+
+steps:
+- checkout: self
+  fetchDepth: 0
+  clean: true
+  fetchTags: true
+  displayName: 'Git Checkout'
+  enabled: true
+  retryCountOnTaskFailure: 2
+
+- template: /templates/common/InstallEnvironment.yml@pipelineTemplates
+  parameters:
+    sdkVersions: ${{ parameters.sdkVersions }}
+
+- script: |
+    dotnet tool install -g docfx
+  displayName: 'Install DocFX'
+
+- script: |
+    docfx ${{ parameters.docfxConfig }}
+  displayName: 'Build Documentation'
+
+- task: Bash@3
+  displayName: 'Deploy to GitHub Pages'
+  inputs:
+    targetType: 'inline'
+    script: |
+      git config --global user.email "azure-pipelines@users.noreply.github.com"
+      git config --global user.name "Azure Pipelines"
+      git clone --branch gh-pages https://$GITHUB_PAT@github.com/$GITHUB_REPO.git out
+      rm -rf out/*
+      cp -r _site/* out/
+      cd out
+      git add --all
+      git commit -m "Update documentation"
+      git push origin gh-pages
+  env:
+    GITHUB_PAT: $(GITHUB_PAT)
+    GITHUB_REPO: ${{ parameters.githubRepository }}

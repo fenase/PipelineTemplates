@@ -1,0 +1,56 @@
+parameters:
+- name: sonarCloudConnection
+  type: string
+- name: sdkVersions
+  type: object
+  default: []
+
+stages:
+- stage: SonarBuild
+  displayName: 'Analyze with SonarCloud'
+  dependsOn: Start
+  jobs:
+  - job: SonarBuildJob
+    displayName: 'Prepare, Build, and Analyze'
+    steps:
+    - checkout: self
+      fetchDepth: 0
+      clean: true
+      fetchTags: true
+      displayName: 'Git Checkout'
+      enabled: true
+      retryCountOnTaskFailure: 2
+
+    - template: /templates/common/InstallEnvironment.yml@pipelineTemplates
+      parameters:
+        sdkVersions: ${{ parameters.sdkVersions }}
+
+    - task: SonarCloudPrepare@4.4.0
+      inputs:
+        SonarCloud: ${{ parameters.sonarCloudConnection }}
+        organization: '$(sonarOrganization)'
+        scannerMode: 'dotnet'
+        projectKey: '$(sonarProjectKey)'
+        projectVersion: '$(sonarProjectVersion)'
+        extraProperties: |
+          sonar.exclusions=$(sonarExclusions)
+          sonar.coverage.exclusions=$(sonarCoverageExclusions)
+          sonar.qualitygate.wait=true
+
+    - template: /templates/common/build.yml@pipelineTemplates
+
+    - template: /templates/common/test.yml@pipelineTemplates
+
+    - task: SonarCloudAnalyze@4.4.0
+      inputs:
+        jdkversion: '$(sonarJdkVersion)'
+
+    - task: SonarCloudPublish@4.4.0
+      inputs:
+        pollingTimeoutSec: '300'
+
+    - task: PublishPipelineArtifact@1
+      inputs:
+        targetPath: '$(Pipeline.Workspace)'
+        artifact: 'sonar Workspace'
+        publishLocation: 'pipeline'

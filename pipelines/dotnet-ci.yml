@@ -1,0 +1,133 @@
+parameters:
+- name: solution
+  type: string
+- name: mainProject
+  type: string
+- name: buildPlatform
+  type: string
+  default: 'Any CPU'
+- name: buildConfiguration
+  type: string
+  default: 'Release'
+- name: buildVmImage
+  type: string
+  default: 'windows-latest'
+- name: sdkVersions
+  type: object
+  default: []
+- name: sonarCloudConnection
+  type: string
+- name: sonarOrganization
+  type: string
+- name: sonarProjectKey
+  type: string
+- name: sonarProjectVersion
+  type: string
+- name: sonarExclusions
+  type: string
+  default: ''
+- name: sonarCoverageExclusions
+  type: string
+  default: ''
+- name: sonarJdkVersion
+  type: string
+  default: 'JAVA_HOME_21_X64'
+- name: githubRepository
+  type: string
+- name: nugetFeedCredentials
+  type: string
+  default: ''
+- name: doNugetPush
+  type: boolean
+  default: false
+- name: doDocFxPublish
+  type: boolean
+  default: false
+
+variables:
+  solution: ${{ parameters.solution }}
+  mainProject: ${{ parameters.mainProject }}
+  buildPlatform: ${{ parameters.buildPlatform }}
+  buildConfiguration: ${{ parameters.buildConfiguration }}
+  sonarOrganization: ${{ parameters.sonarOrganization }}
+  sonarProjectKey: ${{ parameters.sonarProjectKey }}
+  sonarProjectVersion: ${{ parameters.sonarProjectVersion }}
+  sonarExclusions: ${{ parameters.sonarExclusions }}
+  sonarCoverageExclusions: ${{ parameters.sonarCoverageExclusions }}
+  sonarJdkVersion: ${{ parameters.sonarJdkVersion }}
+
+pool:
+  vmImage: ${{ parameters.buildVmImage }}
+
+stages:
+- stage: Start
+  displayName: 'Start Stage'
+  jobs:
+  - job: StartJob
+    displayName: 'Start Job'
+    steps:
+    - checkout: none
+    - script: echo "Starting the shared .NET CI pipeline"
+      displayName: 'Start Script'
+
+- template: /templates/stages/sonar.yml@pipelineTemplates
+  parameters:
+    sonarCloudConnection: ${{ parameters.sonarCloudConnection }}
+    sdkVersions: ${{ parameters.sdkVersions }}
+
+- stage: build_test_and_package
+  displayName: 'Build, Test, and Package'
+  dependsOn:
+  - Start
+  - ${{ if eq(parameters.doNugetPush, true) }}:
+    - SonarBuild
+  jobs:
+  - job: build_and_test_job
+    displayName: 'Build, Test, and Package Job'
+    steps:
+    - checkout: self
+      fetchDepth: 0
+      clean: true
+      fetchTags: true
+      displayName: 'Git Checkout'
+      enabled: true
+      retryCountOnTaskFailure: 2
+
+    - template: /templates/common/InstallEnvironment.yml@pipelineTemplates
+      parameters:
+        sdkVersions: ${{ parameters.sdkVersions }}
+
+    - template: /templates/common/build.yml@pipelineTemplates
+
+    - template: /templates/common/test.yml@pipelineTemplates
+
+    - task: DotNetCoreCLI@2
+      displayName: 'NuGet Pack'
+      inputs:
+        command: 'pack'
+        packagesToPack: '$(mainProject)'
+        arguments: '-c $(buildConfiguration) --no-build'
+        nobuild: true
+        versioningScheme: 'off'
+
+    - ${{ if eq(parameters.doNugetPush, true) }}:
+      - task: NuGetCommand@2
+        displayName: 'NuGet Push'
+        condition: ${{ eq(parameters.doNugetPush, true) }}
+        inputs:
+          command: 'push'
+          packagesToPush: '$(Build.ArtifactStagingDirectory)/**/*.nupkg;!$(Build.ArtifactStagingDirectory)/**/*.symbols.nupkg'
+          nuGetFeedType: 'external'
+          publishFeedCredentials: ${{ parameters.nugetFeedCredentials }}
+
+    - task: PublishPipelineArtifact@1
+      inputs:
+        targetPath: '$(Pipeline.Workspace)'
+        artifact: 'build_test_and_package Workspace'
+        publishLocation: 'pipeline'
+
+- ${{ if eq(parameters.doDocFxPublish, true) }}:
+  - template: /templates/stages/docfx.yml@pipelineTemplates
+    parameters:
+      githubRepository: ${{ parameters.githubRepository }}
+      sdkVersions: ${{ parameters.sdkVersions }}
