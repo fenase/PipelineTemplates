@@ -4,9 +4,6 @@ parameters:
   default: []
 - name: githubRepository
   type: string
-- name: docfxConfig
-  type: string
-  default: 'docfx.json'
 
 steps:
 - checkout: self
@@ -26,7 +23,7 @@ steps:
   displayName: 'Install DocFX'
 
 - script: |
-    docfx ${{ parameters.docfxConfig }}
+    docfx docfx.json
   displayName: 'Build Documentation'
 
 - task: Bash@3
